@@ -43,9 +43,12 @@ Le code est découpé **par domaine métier**, jamais par couche technique.
 
 ```
 com.restoforge.api
-├── stock/            Product, Supplier, ProductRepository, ProductService,
+├── stock/
+│   ├── product/      Product, ProductRepository, ProductService,
 │   │                 ProductController, ProductNotFoundException
-│   └── dto/          ProductResponse
+│   ├── supplier/     Supplier, SupplierRepository, SupplierService,
+│   │                 SupplierController, SupplierNotFoundException
+│   └── dto/          ProductResponse, ProductUpsertRequest, SupplierResponse…
 ├── commandes/        SupplierOrder, SupplierOrderLine
 ├── common/           GlobalExceptionHandler
 └── ApiApplication.java
@@ -85,8 +88,9 @@ l'application de démarrer, et c'est le filet de sécurité principal.
 
 Une règle qui ne dépend que de l'objet vit **sur l'entité** :
 `Product.isBelowThreshold()` porte la [règle 14](../reference/regles-metier.md).
-Le stock n'a pas de setter : il n'évolue que par une méthode métier, à la
-réception d'une commande.
+Le stock n'a pas de setter : il n'évolue que par `replaceStock`, appelée
+lors d'une saisie d'inventaire (`PUT /products/{id}/stock`) ou, plus tard,
+à la réception d'une commande (règle 8).
 
 ## Repositories
 
@@ -103,6 +107,11 @@ réception d'une commande.
 `ProductRepository` redéclare `findAll()` et `findById()` pour charger le
 fournisseur : voir [la frontière service / web](#charger-explicitement-les-relations-lues-par-un-dto).
 
+Certaines méthodes interrogent les tables de commandes via du SQL natif
+(`existsOrderLineForProduct`, `existsOrderForSupplier`) parce que le module
+Commandes n'expose pas encore de repositories : la suppression catalogue
+vérifie qu'aucune ligne ou commande ne référence l'entité (règles 16 et 17).
+
 ## Services
 
 - Le service renvoie des **entités**. La conversion en DTO se fait dans le
@@ -115,9 +124,11 @@ fournisseur : voir [la frontière service / web](#charger-explicitement-les-rela
 - `getX` renvoie l'objet ou lève une exception métier
   (`XNotFoundException extends RuntimeException`) ; `findX` renvoie un
   `Optional`.
-- Les exceptions métier ne portent aucun code HTTP ni import Spring Web : le
-  même « introuvable » vaut 404 sur `GET /products/{id}` et 422 pour un id
-  transmis dans le corps d'une requête. C'est la couche web qui traduit.
+- Les exceptions métier ne portent aucun code HTTP ni import Spring Web : la
+  couche web les traduit. Un id de ressource dans l'URL (ex. fournisseur sur
+  `GET /suppliers/{id}`) lève `SupplierNotFoundException` → 404 ; un
+  `supplierId` inconnu dans le corps d'un POST/PUT produit lève
+  `SupplierNotFoundInRequestException` → 422.
 - Injection par constructeur, dans un champ `private final`, sans `@Autowired`.
 
 ## Controllers et DTO

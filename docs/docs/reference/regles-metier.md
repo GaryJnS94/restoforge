@@ -32,7 +32,10 @@ Commandes. Le vocabulaire employé est défini dans le [lexique](./lexique.md).
 | 11 | Pas de doublon de produit dans une commande | Schéma, service et écran |
 | 12 | Toutes les lignes viennent du fournisseur de la commande | Service et test d'intégration |
 | 13 | Seul le nom d'un fournisseur est obligatoire | Schéma |
-| 14 | « Sous le seuil » signifie strictement inférieur au seuil | Entité |
+| 14 | « Sous le seuil » signifie strictement inférieur au seuil | Entité et requête |
+| 15 | Le stock ne change que par une saisie d'inventaire ou une réception | Service |
+| 16 | Un fournisseur référencé n'est pas supprimable | Service |
+| 17 | Un produit référencé n'est pas supprimable | Service |
 
 ## Commandes fournisseurs
 
@@ -162,8 +165,37 @@ une adresse de commande générique.
 
 Un produit est sous le seuil quand son stock est strictement inférieur à son
 seuil d'alerte. À égalité, il n'est pas signalé. L'API expose cet indicateur
-(`belowThreshold`) ; les applications ne le recalculent pas.
+(`belowThreshold`) ; les applications ne le recalculent pas. La requête
+`belowThreshold` du listing produits et `findAllBelowThreshold` appliquent la
+même comparaison stricte.
 
 **Pourquoi.** Le seuil est le minimum acceptable : l'atteindre n'est pas encore
 en manquer. Calculée à un seul endroit, la règle donne la même réponse dans
 StockForge, dans SupplyForge et pour la suggestion de commande.
+
+### Règle 15 — Le stock ne change que par une saisie d'inventaire ou une réception
+
+Le niveau de stock d'un produit n'est jamais modifié par la création ou la
+mise à jour du catalogue : un produit nouveau démarre à zéro. Une
+[saisie d'inventaire](./lexique.md#saisie-dinventaire) remplace le stock via
+`PUT /products/{id}/stock`. La réception d'une commande l'incrémente (règle 8).
+
+**Pourquoi.** Le catalogue décrit l'article ; le stock décrit ce qui est
+physiquement en réserve. Mélanger les deux écrans fausserait les alertes et
+les suggestions de commande.
+
+### Règle 16 — Un fournisseur référencé n'est pas supprimable
+
+La suppression d'un fournisseur est refusée (409) s'il possède encore des
+produits au catalogue ou des commandes fournisseur.
+
+**Pourquoi.** Retirer un fournisseur encore cité laisserait des lignes ou
+des produits sans référence cohérente.
+
+### Règle 17 — Un produit référencé n'est pas supprimable
+
+La suppression d'un produit est refusée (409) dès qu'une ligne de commande
+fournisseur le cite.
+
+**Pourquoi.** Une commande fige le prix et les quantités à un instant donné :
+effacer le produit casserait la lecture de l'historique des approvisionnements.

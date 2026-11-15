@@ -25,7 +25,7 @@ class OpenApiDocsTest {
   MockMvc mockMvc;
 
   @Test
-  void apiDocs_listsProductByIdPath() throws Exception {
+  void apiDocs_exposesProductByIdPath() throws Exception {
     mockMvc.perform(get("/v3/api-docs"))
         .andExpect(status().isOk())
         .andExpect(content().contentType(MediaType.APPLICATION_JSON))

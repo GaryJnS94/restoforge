@@ -53,6 +53,12 @@ Quantité d'un produit actuellement détenue par le restaurant. Elle n'est
 incrémentée qu'au passage d'une commande fournisseur en `RECEIVED`, dans la même
 transaction que le changement de statut.
 
+### Saisie d'inventaire
+
+Action qui fixe le stock courant d'un produit pour refléter un comptage
+physique ou une correction, via `PUT /products/{id}/stock`. Distincte de la
+réception d'une commande, qui incrémente le stock sans remplacer sa valeur.
+
 ### Produit
 
 Article référencé au catalogue, décrit par un nom, une unité, un prix, un
