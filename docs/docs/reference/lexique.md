@@ -265,8 +265,10 @@ Convention de rédaction des messages de commit sous la forme
 
 ### Definition of Done
 
-Liste de critères vérifiables qui déterminent qu'une issue est terminée. Chaque
-issue Linear porte la sienne, rédigée avant le début du travail.
+Liste de vérifications, la même pour tous les tickets, qui dit quand un ticket
+est terminé. Elle s'ajoute aux critères d'acceptation, propres à chaque ticket.
+
+Voir : [Du ticket au merge](../guides/workflow.md#definition-of-done)
 
 ### Draft (MR)
 
