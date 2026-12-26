@@ -6,6 +6,7 @@ import com.restoforge.api.TestcontainersConfiguration;
 import com.restoforge.api.stock.product.Product;
 import com.restoforge.api.stock.supplier.Supplier;
 import java.math.BigDecimal;
+import org.hibernate.Hibernate;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,9 +48,15 @@ class SupplierOrderRepositoryTest {
 
     SupplierOrder relu = supplierOrderRepository.findById(order.getId()).orElseThrow();
 
+    // Avant toute lecture : sinon Hibernate chargerait la relation en LAZY
+    // (la session du @DataJpaTest reste ouverte) et le test passerait sans EntityGraph.
+    assertThat(Hibernate.isInitialized(relu.getSupplier())).isTrue();
+    assertThat(Hibernate.isInitialized(relu.getLines())).isTrue();
+    SupplierOrderLine ligne = relu.getLines().getFirst();
+    assertThat(Hibernate.isInitialized(ligne.getProduct())).isTrue();
+
     assertThat(relu.getSupplier().getName()).isEqualTo("Metro");
     assertThat(relu.getLines()).hasSize(1);
-    SupplierOrderLine ligne = relu.getLines().getFirst();
     assertThat(ligne.getUnitPrice()).isEqualByComparingTo("8.40");
     assertThat(ligne.getProduct().getName()).isEqualTo("Beurre doux");
   }
