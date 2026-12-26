@@ -36,6 +36,7 @@ Commandes. Le vocabulaire employé est défini dans le [lexique](./lexique.md).
 | 15 | Le stock ne change que par une saisie d'inventaire ou une réception | Service |
 | 16 | Un fournisseur référencé n'est pas supprimable | Service |
 | 17 | Un produit référencé n'est pas supprimable | Service |
+| 18 | Montant d'une ligne et total d'une commande | Entité |
 
 ## Commandes fournisseurs
 
@@ -149,6 +150,19 @@ est applicatif et prouvé par un test d'intégration.
 colonne redondante sur la table la plus volumineuse : une garantie plus forte,
 au prix d'un schéma illisible. Le détail figure dans le
 [modèle de données](../architecture/modele-de-donnees.md).
+
+### Règle 18 — Montant d'une ligne et total d'une commande
+
+Le montant d'une ligne (`lineTotal`) vaut quantité × prix unitaire de la
+ligne, arrondi au centime le plus proche ; un demi-centime s'arrondit vers le
+haut. Le total d'une commande est la somme de ces montants déjà arrondis. Une
+commande sans ligne a un total de zéro. L'API calcule ces montants et ne les
+enregistre pas. Les applications ne les recalculent pas.
+
+**Pourquoi.** Arrondir chaque ligne avant de sommer garantit que la somme des
+montants affichés égale toujours le total affiché. Enregistrer le résultat
+dupliquerait quantité × prix, avec le risque de diverger dès qu'une quantité
+ou un prix de brouillon change.
 
 ## Catalogue et stock
 
