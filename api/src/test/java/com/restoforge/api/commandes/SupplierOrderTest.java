@@ -18,9 +18,7 @@ class SupplierOrderTest {
 
   @Test
   void total_commandeSansLigne_vautZero() {
-    SupplierOrder order = new SupplierOrder(
-        new Supplier("Metro"), SupplierOrderStatus.DRAFT,
-        null, null, null);
+    SupplierOrder order = new SupplierOrder(new Supplier("Metro"));
 
     assertThat(order.getTotal()).isEqualByComparingTo("0");
   }
