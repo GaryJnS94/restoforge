@@ -1,5 +1,6 @@
 package com.restoforge.api.common;
 
+import com.restoforge.api.commandes.SupplierOrderNotFoundException;
 import com.restoforge.api.stock.product.ProductNotFoundException;
 import com.restoforge.api.stock.product.ProductReferencedException;
 import com.restoforge.api.stock.supplier.SupplierNotFoundException;
@@ -21,6 +22,11 @@ public class GlobalExceptionHandler {
 
   @ExceptionHandler(SupplierNotFoundException.class)
   public ProblemDetail handleSupplierNotFound(SupplierNotFoundException ex) {
+    return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+  }
+
+  @ExceptionHandler(SupplierOrderNotFoundException.class)
+  public ProblemDetail handleSupplierOrderNotFound(SupplierOrderNotFoundException ex) {
     return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
   }
 

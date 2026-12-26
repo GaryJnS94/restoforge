@@ -49,7 +49,10 @@ com.restoforge.api
 │   ├── supplier/     Supplier, SupplierRepository, SupplierService,
 │   │                 SupplierController, SupplierNotFoundException
 │   └── dto/          ProductResponse, ProductUpsertRequest, SupplierResponse…
-├── commandes/        SupplierOrder, SupplierOrderLine
+├── commandes/        SupplierOrder, SupplierOrderLine, SupplierOrderStatus,
+│                     SupplierOrderRepository, SupplierOrderService,
+│                     SupplierOrderController, SupplierOrderNotFoundException
+│   └── dto/          SupplierOrderResponse, SupplierOrderLineResponse
 ├── common/           GlobalExceptionHandler
 └── ApiApplication.java
 ```
@@ -108,9 +111,11 @@ lors d'une saisie d'inventaire (`PUT /products/{id}/stock`) ou, plus tard,
 fournisseur : voir [la frontière service / web](#charger-explicitement-les-relations-lues-par-un-dto).
 
 Certaines méthodes interrogent les tables de commandes via du SQL natif
-(`existsOrderLineForProduct`, `existsOrderForSupplier`) parce que le module
-Commandes n'expose pas encore de repositories : la suppression catalogue
-vérifie qu'aucune ligne ou commande ne référence l'entité (règles 16 et 17).
+(`existsOrderLineForProduct`, `existsOrderForSupplier`) : la suppression
+catalogue vérifie qu'aucune ligne ou commande ne référence l'entité
+(règles 16 et 17). Elles restent natives parce que `commandes` dépend de
+`stock` ; si `stock` se mettait à dépendre de `commandes`, les deux domaines
+seraient liés dans les deux sens.
 
 ## Services
 
