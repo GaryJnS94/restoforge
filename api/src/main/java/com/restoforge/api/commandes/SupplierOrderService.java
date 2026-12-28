@@ -1,5 +1,6 @@
 package com.restoforge.api.commandes;
 
+import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,5 +17,9 @@ public class SupplierOrderService {
   public SupplierOrder getSupplierOrderById(Long id) {
     return supplierOrderRepository.findById(id)
         .orElseThrow(() -> new SupplierOrderNotFoundException(id));
+  }
+
+  public List<SupplierOrder> getSupplierOrders() {
+    return supplierOrderRepository.findAllByOrderByCreatedAtDescIdDesc();
   }
 }
