@@ -52,7 +52,8 @@ com.restoforge.api
 ├── commandes/        SupplierOrder, SupplierOrderLine, SupplierOrderStatus,
 │                     SupplierOrderRepository, SupplierOrderService,
 │                     SupplierOrderController, SupplierOrderNotFoundException
-│   └── dto/          SupplierOrderResponse, SupplierOrderLineResponse
+│   └── dto/          SupplierOrderResponse, SupplierOrderSummaryResponse,
+│                     SupplierOrderLineResponse
 ├── common/           GlobalExceptionHandler
 └── ApiApplication.java
 ```
@@ -170,8 +171,13 @@ d'une lenteur découverte plus tard — la même logique que `ddl-auto: validate
 donc `findAll()` et `findById()` avec `@EntityGraph(attributePaths = "supplier")`,
 qui charge le fournisseur dans la même requête que le produit.
 
-**Conséquence assumée.** Tout appelant de ces deux méthodes reçoit le
-fournisseur, qu'il en ait besoin ou non. Un commentaire au-dessus des
+`SupplierOrderSummaryResponse` lit le nom du fournisseur, le nombre de lignes
+et le total. `findAllByOrderByCreatedAtDescIdDesc` charge donc `supplier` et
+`lines`. `SupplierOrderResponse` lit en plus le produit de chaque ligne :
+`findById` charge aussi `lines.product`.
+
+**Conséquence assumée.** Tout appelant de `ProductRepository.findAll()` ou
+`findById()` reçoit le fournisseur, qu'il en ait besoin ou non. Un commentaire au-dessus des
 redéclarations le signale, puisque l'appel ne le montre pas. Si un appelant
 fréquent n'a pas besoin du fournisseur, la réponse est une méthode au nom
 explicite (`findAllWithSupplier()`), et `findAll()` retrouve son comportement

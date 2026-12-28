@@ -3,6 +3,7 @@ package com.restoforge.api.commandes;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.List;
 
 public interface SupplierOrderRepository extends JpaRepository<SupplierOrder, Long> {
 
@@ -13,4 +14,7 @@ public interface SupplierOrderRepository extends JpaRepository<SupplierOrder, Lo
   @Override
   @EntityGraph(attributePaths = {"supplier", "lines", "lines.product"})
   Optional<SupplierOrder> findById(Long id);
+
+  @EntityGraph(attributePaths = {"supplier", "lines"})
+  List<SupplierOrder> findAllByOrderByCreatedAtDescIdDesc();
 }
