@@ -30,7 +30,7 @@ FROM (VALUES
 JOIN supplier s ON s.name = p.supplier_name;
 
 -- Une commande en DRAFT chez Metro, portant les deux produits Metro sous leur
--- seuil. Les quantités valent la quantité suggérée, max(0, 2 x seuil - stock).
+-- seuil. Les quantités valent la quantité suggérée, 2 x seuil - stock.
 -- Le prix unitaire est recopié du catalogue au moment de la création.
 WITH commande AS (
     INSERT INTO supplier_order (supplier_id, status)

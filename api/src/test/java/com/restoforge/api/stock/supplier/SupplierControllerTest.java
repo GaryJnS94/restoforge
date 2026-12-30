@@ -63,6 +63,29 @@ class SupplierControllerTest {
   }
 
   @Test
+  void getSupplierProducts_aboveThreshold_suggestedQuantityIsNull() throws Exception {
+    Supplier metro = new Supplier("Metro");
+    Product huile = new Product(
+        "Huile de tournesol", "L", new BigDecimal("2.10"), metro, new BigDecimal("10"));
+    huile.replaceStock(new BigDecimal("15"));
+    when(productService.getProductsBySupplier(1L, false)).thenReturn(List.of(huile));
+
+    mockMvc.perform(get("/suppliers/1/products"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].belowThreshold").value(false))
+        .andExpect(jsonPath("$[0].suggestedQuantity").value((Object) null));
+  }
+
+  @Test
+  void getSupplierProducts_supplierWithoutProducts_returns200EmptyList() throws Exception {
+    when(productService.getProductsBySupplier(1L, false)).thenReturn(List.of());
+
+    mockMvc.perform(get("/suppliers/1/products"))
+        .andExpect(status().isOk())
+        .andExpect(content().json("[]"));
+  }
+
+  @Test
   void getSupplierProducts_belowThreshold_passesFlagToService() throws Exception {
     when(productService.getProductsBySupplier(1L, true)).thenReturn(List.of());
 

@@ -109,8 +109,10 @@ lors d'une saisie d'inventaire (`PUT /products/{id}/stock`) ou, plus tard,
 - Une méthode dérivée compare un champ à un paramètre, jamais à un autre champ.
   « Produits sous le seuil » demande une requête JPQL (`@Query`).
 
-`ProductRepository` redéclare `findAll()` et `findById()` pour charger le
-fournisseur : voir [la frontière service / web](#charger-explicitement-les-relations-lues-par-un-dto).
+`ProductRepository` redéclare `findAll()` et `findById()`, et déclare
+`findAllBelowThreshold()`, `findBySupplierId()` et
+`findBySupplierIdBelowThreshold()`, pour charger le fournisseur : voir
+[la frontière service / web](#charger-explicitement-les-relations-lues-par-un-dto).
 
 Certaines méthodes interrogent les tables de commandes via du SQL natif
 (`existsOrderLineForProduct`, `existsOrderForSupplier`) : la suppression
@@ -168,21 +170,22 @@ d'une lenteur découverte plus tard — la même logique que `ddl-auto: validate
 
 ### Charger explicitement les relations lues par un DTO
 
-`ProductResponse` expose le nom du fournisseur. `ProductRepository` redéclare
-donc `findAll()` et `findById()` avec `@EntityGraph(attributePaths = "supplier")`,
-qui charge le fournisseur dans la même requête que le produit.
+`ProductResponse` expose le nom du fournisseur. `ProductRepository` annote
+donc `findAll()`, `findById()`, `findAllBelowThreshold()`, `findBySupplierId()`
+et `findBySupplierIdBelowThreshold()` avec
+`@EntityGraph(attributePaths = "supplier")`, qui charge le fournisseur dans la
+même requête que le produit.
 
 `SupplierOrderSummaryResponse` lit le nom du fournisseur, le nombre de lignes
 et le total. `findAllByOrderByCreatedAtDescIdDesc` charge donc `supplier` et
 `lines`. `SupplierOrderResponse` lit en plus le produit de chaque ligne :
 `findById` charge aussi `lines.product`.
 
-**Conséquence assumée.** Tout appelant de `ProductRepository.findAll()` ou
-`findById()` reçoit le fournisseur, qu'il en ait besoin ou non. Un commentaire au-dessus des
-redéclarations le signale, puisque l'appel ne le montre pas. Si un appelant
-fréquent n'a pas besoin du fournisseur, la réponse est une méthode au nom
-explicite (`findAllWithSupplier()`), et `findAll()` retrouve son comportement
-standard.
+**Conséquence assumée.** Tout appelant de ces lectures de `ProductRepository`
+reçoit le fournisseur, qu'il en ait besoin ou non. Un commentaire au-dessus des
+méthodes le signale, puisque l'appel ne le montre pas. Si un appelant fréquent
+n'a pas besoin du fournisseur, la réponse est une méthode au nom explicite
+(`findAllWithSupplier()`), et `findAll()` retrouve son comportement standard.
 
 ### Erreurs au format ProblemDetail
 
