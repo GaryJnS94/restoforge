@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 
 import com.restoforge.api.stock.dto.ProductUpsertRequest;
 import com.restoforge.api.stock.supplier.Supplier;
+import com.restoforge.api.stock.supplier.SupplierNotFoundException;
 import com.restoforge.api.stock.supplier.SupplierNotFoundInRequestException;
 import com.restoforge.api.stock.supplier.SupplierRepository;
 import java.math.BigDecimal;
@@ -61,6 +62,16 @@ class ProductServiceTest {
     productService.getAllProducts(true);
 
     verify(productRepository).findAllBelowThreshold();
+  }
+
+  @Test
+  @DisplayName("getProductsBySupplier lève SupplierNotFoundException pour un id absent")
+  void getProductsBySupplier_fournisseurInconnu() {
+    when(supplierRepository.findById(999L)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> productService.getProductsBySupplier(999L, false))
+        .isInstanceOf(SupplierNotFoundException.class)
+        .hasMessageContaining("999");
   }
 
   @Test

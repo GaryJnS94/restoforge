@@ -91,7 +91,8 @@ l'application de démarrer, et c'est le filet de sécurité principal.
 | Pas de Lombok | Le code reste explicite et lisible sans plugin |
 
 Une règle qui ne dépend que de l'objet vit **sur l'entité** :
-`Product.isBelowThreshold()` porte la [règle 14](../reference/regles-metier.md).
+`Product.isBelowThreshold()` porte la [règle 14](../reference/regles-metier.md),
+`Product.suggestedQuantity()` les [règles 2 et 6](../reference/regles-metier.md).
 Le stock n'a pas de setter : il n'évolue que par `replaceStock`, appelée
 lors d'une saisie d'inventaire (`PUT /products/{id}/stock`) ou, plus tard,
 à la réception d'une commande (règle 8).
@@ -147,7 +148,7 @@ seraient liés dans les deux sens.
 - Les champs d'un DTO sont ceux dont un écran a besoin, pas le miroir de la
   table. Chaque champ est une promesse faite à deux applications.
 - Une valeur calculée par une règle métier est exposée par l'API
-  (`belowThreshold`), pas recalculée par les applications.
+  (`belowThreshold`, `suggestedQuantity`), pas recalculée par les applications.
 - Le controller ne rattrape aucune exception : la traduction est centralisée.
 
 ## Frontière service / web

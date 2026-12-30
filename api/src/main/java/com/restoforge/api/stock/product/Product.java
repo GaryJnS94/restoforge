@@ -136,4 +136,15 @@ public class Product {
   public boolean isBelowThreshold() {
     return stock.compareTo(alertThreshold) < 0;
   }
+
+  /**
+   * Règles 2 et 6 : sous le seuil, ramener le stock à deux fois le seuil ;
+   * sinon pas de suggestion. Calculée à la volée, jamais persistée.
+   */
+  public BigDecimal suggestedQuantity() {
+    if (!isBelowThreshold()) {
+      return null;
+    }
+    return alertThreshold.multiply(BigDecimal.valueOf(2)).subtract(stock);
+  }
 }

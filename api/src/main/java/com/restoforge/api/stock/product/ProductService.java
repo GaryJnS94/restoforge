@@ -2,6 +2,7 @@ package com.restoforge.api.stock.product;
 
 import com.restoforge.api.stock.dto.ProductUpsertRequest;
 import com.restoforge.api.stock.supplier.Supplier;
+import com.restoforge.api.stock.supplier.SupplierNotFoundException;
 import com.restoforge.api.stock.supplier.SupplierNotFoundInRequestException;
 import com.restoforge.api.stock.supplier.SupplierRepository;
 import java.math.BigDecimal;
@@ -31,6 +32,15 @@ public class ProductService {
   public Product getProductById(Long id) {
     return productRepository.findById(id)
         .orElseThrow(() -> new ProductNotFoundException(id));
+  }
+
+  public List<Product> getProductsBySupplier(Long supplierId, boolean belowThresholdOnly) {
+    supplierRepository.findById(supplierId)
+        .orElseThrow(() -> new SupplierNotFoundException(supplierId));
+    if (belowThresholdOnly) {
+      return productRepository.findBySupplierIdBelowThreshold(supplierId);
+    }
+    return productRepository.findBySupplierId(supplierId);
   }
 
   @Transactional

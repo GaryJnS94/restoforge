@@ -50,7 +50,8 @@ class ProductControllerTest {
         .andExpect(content().contentType(MediaType.APPLICATION_JSON))
         .andExpect(jsonPath("$[0].name").value("Farine T55"))
         .andExpect(jsonPath("$[0].supplierName").value("Minoterie Dupont"))
-        .andExpect(jsonPath("$[0].belowThreshold").value(true));
+        .andExpect(jsonPath("$[0].belowThreshold").value(true))
+        .andExpect(jsonPath("$[0].suggestedQuantity").value(20));
   }
 
   @Test

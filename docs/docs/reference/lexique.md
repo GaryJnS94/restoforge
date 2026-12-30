@@ -67,10 +67,11 @@ l'indicateur « sous le seuil ».
 
 ### Quantité suggérée
 
-Quantité proposée à l'ajout d'un produit dans un brouillon, calculée par
-`max(0, 2 × seuil − stock actuel)` afin de ramener le stock à deux fois le
-seuil d'alerte. Elle est calculée à la volée et n'est jamais persistée ; une
-suggestion n'est jamais une commande, le système propose et l'utilisateur
+Quantité proposée à l'ajout d'un produit dans un brouillon, uniquement
+lorsque le produit est sous le seuil : `2 × seuil − stock actuel`, afin de
+ramener le stock à deux fois le seuil d'alerte. Hors sous-seuil, il n'y a
+pas de suggestion. Elle est calculée à la volée et n'est jamais persistée ;
+une suggestion n'est jamais une commande, le système propose et l'utilisateur
 décide.
 
 ### Réception partielle

@@ -249,9 +249,9 @@ Sur la commande n° 42, la réception donne :
 
 Les trois produits étaient sous leur seuil avant la réception, aucun ne l'est
 après. Les quantités correspondent ici à la quantité suggérée,
-`max(0, 2 × seuil − stock)`, mais rien ne l'impose : la suggestion est une
-proposition, la quantité retenue est celle que l'utilisateur a validée à
-l'ajout, et elle n'est plus recalculée ensuite.
+`2 × seuil − stock` tant que le produit est sous le seuil, mais rien ne
+l'impose : la suggestion est une proposition, la quantité retenue est celle
+que l'utilisateur a validée à l'ajout, et elle n'est plus recalculée ensuite.
 
 Côté `supplier_order`, `status` passe de `SENT` à `RECEIVED` et `received_at`
 cesse d'être nul. Les lignes, elles, ne changent pas : `quantity` et
@@ -262,7 +262,7 @@ cesse d'être nul. Les lignes, elles, ne changent pas : `quantity` et
 | Absence | Raison |
 | --- | --- |
 | Table `stock_movement` | Le stock est un état courant, pas un journal de mouvements. Voir l'[ADR-005](../adr/adr-005-stock-etat-courant.md) |
-| Colonne `suggested_quantity` | Calculée à la volée : `max(0, 2 × seuil − stock)`. Jamais persistée |
+| Colonne `suggested_quantity` | Calculée à la volée : sous le seuil, `2 × seuil − stock` ; sinon absente. Jamais persistée |
 | Colonne `received_quantity` | Reçu = commandé. La [réception partielle](../reference/lexique.md#réception-partielle) est hors périmètre MVP |
 | Colonne `origin` sur la ligne | Une ligne suggérée et une ligne ajoutée à la main sont indiscernables en base, volontairement : le système propose, l'utilisateur décide, et seule sa décision est enregistrée |
 | Statut `CANCELLED` | Le cycle est figé à `DRAFT` → `SENT` → `RECEIVED`. Une transition non séquentielle est refusée par l'application |

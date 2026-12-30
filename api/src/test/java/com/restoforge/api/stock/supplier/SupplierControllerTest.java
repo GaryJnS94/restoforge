@@ -3,6 +3,7 @@ package com.restoforge.api.stock.supplier;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -13,6 +14,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.restoforge.api.stock.product.Product;
+import com.restoforge.api.stock.product.ProductService;
+import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,6 +34,9 @@ class SupplierControllerTest {
   @MockitoBean
   SupplierService supplierService;
 
+  @MockitoBean
+  ProductService productService;
+
   @Test
   void getAllSuppliers_returns200() throws Exception {
     when(supplierService.getAllSuppliers()).thenReturn(List.of(new Supplier("Metro")));
@@ -37,6 +44,43 @@ class SupplierControllerTest {
     mockMvc.perform(get("/suppliers"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$[0].name").value("Metro"));
+  }
+
+  @Test
+  void getSupplierProducts_returns200WithSuggestedQuantity() throws Exception {
+    Supplier metro = new Supplier("Metro");
+    Product beurre = new Product(
+        "Beurre doux", "kg", new BigDecimal("8.40"), metro, new BigDecimal("6"));
+    beurre.replaceStock(new BigDecimal("2.5"));
+    when(productService.getProductsBySupplier(1L, false)).thenReturn(List.of(beurre));
+
+    mockMvc.perform(get("/suppliers/1/products"))
+        .andExpect(status().isOk())
+        .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+        .andExpect(jsonPath("$[0].name").value("Beurre doux"))
+        .andExpect(jsonPath("$[0].belowThreshold").value(true))
+        .andExpect(jsonPath("$[0].suggestedQuantity").value(9.5));
+  }
+
+  @Test
+  void getSupplierProducts_belowThreshold_passesFlagToService() throws Exception {
+    when(productService.getProductsBySupplier(1L, true)).thenReturn(List.of());
+
+    mockMvc.perform(get("/suppliers/1/products").param("belowThreshold", "true"))
+        .andExpect(status().isOk());
+
+    verify(productService).getProductsBySupplier(1L, true);
+  }
+
+  @Test
+  void getSupplierProducts_unknownSupplier_returns404ProblemDetail() throws Exception {
+    when(productService.getProductsBySupplier(999L, false))
+        .thenThrow(new SupplierNotFoundException(999L));
+
+    mockMvc.perform(get("/suppliers/999/products"))
+        .andExpect(status().isNotFound())
+        .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.status").value(404));
   }
 
   @Test
