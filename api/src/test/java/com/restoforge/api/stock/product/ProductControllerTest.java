@@ -50,7 +50,22 @@ class ProductControllerTest {
         .andExpect(content().contentType(MediaType.APPLICATION_JSON))
         .andExpect(jsonPath("$[0].name").value("Farine T55"))
         .andExpect(jsonPath("$[0].supplierName").value("Minoterie Dupont"))
-        .andExpect(jsonPath("$[0].belowThreshold").value(true));
+        .andExpect(jsonPath("$[0].belowThreshold").value(true))
+        .andExpect(jsonPath("$[0].suggestedQuantity").value(20));
+  }
+
+  @Test
+  void getAllProducts_aboveThreshold_suggestedQuantityIsNull() throws Exception {
+    Supplier supplier = new Supplier("Metro");
+    Product huile = new Product("Huile de tournesol", "L", new BigDecimal("2.10"),
+        supplier, new BigDecimal("10"));
+    huile.replaceStock(new BigDecimal("15"));
+    when(productService.getAllProducts(false)).thenReturn(List.of(huile));
+
+    mockMvc.perform(get("/products"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].belowThreshold").value(false))
+        .andExpect(jsonPath("$[0].suggestedQuantity").value((Object) null));
   }
 
   @Test

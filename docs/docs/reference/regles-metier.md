@@ -20,7 +20,7 @@ Commandes. Le vocabulaire employé est défini dans le [lexique](./lexique.md).
 | N° | Règle | Garantie |
 | --- | --- | --- |
 | 1 | Une commande, un seul fournisseur | Schéma |
-| 2 | Quantité suggérée : ramener le stock à deux fois le seuil | Service |
+| 2 | Quantité suggérée : ramener le stock à deux fois le seuil | Entité |
 | 3 | Cycle de statuts figé : `DRAFT` → `SENT` → `RECEIVED` | Schéma et service |
 | 4 | Seul un brouillon est modifiable | Service |
 | 5 | Le fournisseur se choisit en premier | Écran et service |
@@ -51,8 +51,10 @@ commande, une livraison, une facture.
 ### Règle 2 — Quantité suggérée : ramener le stock à deux fois le seuil
 
 Pour un produit sous le seuil, la quantité suggérée vaut
-`max(0, 2 × seuil − stock)`. Elle est calculée à la volée et n'est jamais
-enregistrée.
+`2 × seuil − stock`. Un produit qui n'est pas sous le seuil n'a pas de
+suggestion. Elle est calculée à la volée et n'est jamais enregistrée.
+L'API l'expose dans `suggestedQuantity` ; hors sous-seuil, ce champ vaut
+`null`.
 
 **Pourquoi.** Commander juste de quoi atteindre le seuil ferait repasser le
 produit sous le seuil à la première consommation. Le double du seuil laisse une
@@ -180,7 +182,8 @@ une adresse de commande générique.
 Un produit est sous le seuil quand son stock est strictement inférieur à son
 seuil d'alerte. À égalité, il n'est pas signalé. L'API expose cet indicateur
 (`belowThreshold`) ; les applications ne le recalculent pas. La requête
-`belowThreshold` du listing produits et `findAllBelowThreshold` appliquent la
+`belowThreshold` du listing produits, celle des produits d'un fournisseur,
+`findAllBelowThreshold` et `findBySupplierIdBelowThreshold` appliquent la
 même comparaison stricte.
 
 **Pourquoi.** Le seuil est le minimum acceptable : l'atteindre n'est pas encore

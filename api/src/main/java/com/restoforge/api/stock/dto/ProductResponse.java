@@ -15,6 +15,7 @@ public record ProductResponse(
         BigDecimal stock,
         BigDecimal alertThreshold,
         boolean belowThreshold,   // calculé par l'entité, jamais null : le primitif est acceptable
+        BigDecimal suggestedQuantity,
         Long supplierId,
         String supplierName
 ) {
@@ -33,6 +34,7 @@ public record ProductResponse(
                 product.getStock(),
                 product.getAlertThreshold(),
                 product.isBelowThreshold(),
+                product.suggestedQuantity(),
                 product.getSupplier().getId(),    // on traverse la relation Product → Supplier
                 product.getSupplier().getName()
         );

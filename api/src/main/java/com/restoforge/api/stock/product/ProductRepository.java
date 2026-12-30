@@ -39,4 +39,20 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
   @EntityGraph(attributePaths = "supplier")
   @Query("SELECT p FROM Product p WHERE p.stock < p.alertThreshold")
   List<Product> findAllBelowThreshold();
+
+  /**
+   * Charge le fournisseur : ProductResponse le lit hors session.
+   */
+  @EntityGraph(attributePaths = "supplier")
+  List<Product> findBySupplierId(Long supplierId);
+
+  /**
+   * Règle 14 : strictement inférieur au seuil, pour un seul fournisseur (règle 5).
+   */
+  @EntityGraph(attributePaths = "supplier")
+  @Query("""
+      SELECT p FROM Product p
+      WHERE p.supplier.id = :supplierId AND p.stock < p.alertThreshold
+      """)
+  List<Product> findBySupplierIdBelowThreshold(@Param("supplierId") Long supplierId);
 }

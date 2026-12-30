@@ -6,6 +6,7 @@ import com.restoforge.api.TestcontainersConfiguration;
 import com.restoforge.api.stock.supplier.Supplier;
 import java.math.BigDecimal;
 import java.util.List;
+import org.hibernate.Hibernate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -102,6 +103,54 @@ class ProductRepositoryTest {
     assertThat(productRepository.findAllBelowThreshold())
         .extracting(Product::getName)
         .containsExactly("Farine T55");
+  }
+
+  @Test
+  @DisplayName("règle 5 — findBySupplierId ne renvoie que les produits du fournisseur")
+  void findBySupplierId_uniquementCeFournisseur() {
+    Supplier autre = entityManager.persist(new Supplier("Planète Fish"));
+    productRepository.save(produit("Farine T55", "0.95", "20"));
+    productRepository.save(new Product(
+        "Filet de cabillaud", "kg", new BigDecimal("18.50"), autre, new BigDecimal("5")));
+    viderLeCache();
+
+    List<Product> produits = productRepository.findBySupplierId(metro.getId());
+
+    assertThat(produits).extracting(Product::getName).containsExactly("Farine T55");
+    assertThat(Hibernate.isInitialized(produits.getFirst().getSupplier())).isTrue();
+    assertThat(produits.getFirst().getSupplier().getName()).isEqualTo("Metro");
+  }
+
+  @Test
+  @DisplayName("règle 14 — findBySupplierIdBelowThreshold exclut stock égal au seuil")
+  void findBySupplierIdBelowThreshold_strictementInferieur() {
+    Product sousSeuil = produit("Beurre doux", "8.40", "6");
+    sousSeuil.replaceStock(new BigDecimal("2.5"));
+    productRepository.save(sousSeuil);
+
+    Product auSeuil = produit("Huile de tournesol", "2.10", "10");
+    auSeuil.replaceStock(new BigDecimal("10"));
+    productRepository.save(auSeuil);
+
+    Supplier autre = entityManager.persist(new Supplier("Planète Fish"));
+    Product autreSousSeuil = new Product(
+        "Filet de cabillaud", "kg", new BigDecimal("18.50"), autre, new BigDecimal("5"));
+    autreSousSeuil.replaceStock(BigDecimal.ZERO);
+    productRepository.save(autreSousSeuil);
+    viderLeCache();
+
+    assertThat(productRepository.findBySupplierIdBelowThreshold(metro.getId()))
+        .extracting(Product::getName)
+        .containsExactly("Beurre doux");
+  }
+
+  @Test
+  @DisplayName("findBySupplierId renvoie une liste vide si le fournisseur n'a pas de produit")
+  void findBySupplierId_sansProduit() {
+    Supplier vide = entityManager.persist(new Supplier("Sans catalogue"));
+    viderLeCache();
+
+    assertThat(productRepository.findBySupplierId(vide.getId())).isEmpty();
   }
 
   @Test
