@@ -1,7 +1,10 @@
 package com.restoforge.api.common;
 
+import com.restoforge.api.commandes.DuplicateProductInSupplierOrderException;
+import com.restoforge.api.commandes.ProductNotFromSupplierException;
 import com.restoforge.api.commandes.SupplierOrderNotFoundException;
 import com.restoforge.api.stock.product.ProductNotFoundException;
+import com.restoforge.api.stock.product.ProductNotFoundInRequestException;
 import com.restoforge.api.stock.product.ProductReferencedException;
 import com.restoforge.api.stock.supplier.SupplierNotFoundException;
 import com.restoforge.api.stock.supplier.SupplierNotFoundInRequestException;
@@ -33,6 +36,22 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(SupplierNotFoundInRequestException.class)
   public ProblemDetail handleSupplierNotFoundInRequest(SupplierNotFoundInRequestException ex) {
     return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage());
+  }
+
+  @ExceptionHandler(ProductNotFoundInRequestException.class)
+  public ProblemDetail handleProductNotFoundInRequest(ProductNotFoundInRequestException ex) {
+    return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage());
+  }
+
+  @ExceptionHandler(ProductNotFromSupplierException.class)
+  public ProblemDetail handleProductNotFromSupplier(ProductNotFromSupplierException ex) {
+    return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage());
+  }
+
+  @ExceptionHandler(DuplicateProductInSupplierOrderException.class)
+  public ProblemDetail handleDuplicateProductInSupplierOrder(
+      DuplicateProductInSupplierOrderException ex) {
+    return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
   }
 
   @ExceptionHandler(ProductReferencedException.class)
