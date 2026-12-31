@@ -13,6 +13,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import com.restoforge.api.stock.supplier.Supplier;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.OneToMany;
 import java.util.List;
 import jakarta.persistence.OrderBy;
@@ -23,7 +24,7 @@ import java.util.ArrayList;
 @Table(name = "supplier_order")
 public class SupplierOrder {
 
-  @OneToMany(mappedBy = "supplierOrder")
+  @OneToMany(mappedBy = "supplierOrder", cascade = CascadeType.PERSIST)
   @OrderBy("id ASC")
   private List<SupplierOrderLine> lines = new ArrayList<>();
 

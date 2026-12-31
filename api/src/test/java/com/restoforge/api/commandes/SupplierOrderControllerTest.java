@@ -1,15 +1,21 @@
 package com.restoforge.api.commandes;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.restoforge.api.stock.product.Product;
+import com.restoforge.api.stock.product.ProductNotFoundInRequestException;
 import com.restoforge.api.stock.supplier.Supplier;
+import com.restoforge.api.stock.supplier.SupplierNotFoundInRequestException;
 import java.math.BigDecimal;
 import java.util.List;
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -120,5 +126,196 @@ class SupplierOrderControllerTest {
         .andExpect(status().isNotFound())
         .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
         .andExpect(jsonPath("$.status").value(404));
+  }
+
+  @Test
+  void createSupplierOrder_returns201WithLocationAndBody() throws Exception {
+    Supplier metro = new Supplier("Metro");
+    Product farine = new Product(
+        "Farine T55", "kg", new BigDecimal("0.95"), metro, new BigDecimal("20"));
+    Product oeufs = new Product(
+        "Œufs", "unité", new BigDecimal("0.28"), metro, new BigDecimal("240"));
+    SupplierOrder order = new SupplierOrder(metro);
+    SupplierOrderLine ligneFarine = new SupplierOrderLine(
+        order, farine, new BigDecimal("10"), new BigDecimal("0.95"));
+    SupplierOrderLine ligneOeufs = new SupplierOrderLine(
+        order, oeufs, new BigDecimal("360"), new BigDecimal("0.28"));
+    order.getLines().add(ligneFarine);
+    order.getLines().add(ligneOeufs);
+    ReflectionTestUtils.setField(metro, "id", 1L);
+    ReflectionTestUtils.setField(farine, "id", 1L);
+    ReflectionTestUtils.setField(oeufs, "id", 3L);
+    ReflectionTestUtils.setField(order, "id", 2L);
+    ReflectionTestUtils.setField(ligneFarine, "id", 10L);
+    ReflectionTestUtils.setField(ligneOeufs, "id", 11L);
+    when(supplierOrderService.createSupplierOrder(any())).thenReturn(order);
+
+    mockMvc.perform(post("/supplier-orders")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("""
+                {"supplierId":1,"lines":[
+                  {"productId":1,"quantity":10},
+                  {"productId":3,"quantity":360}]}"""))
+        .andExpect(status().isCreated())
+        .andExpect(header().string("Location", Matchers.endsWith("/supplier-orders/2")))
+        .andExpect(jsonPath("$.id").value(2))
+        .andExpect(jsonPath("$.status").value("DRAFT"))
+        .andExpect(jsonPath("$.createdAt").exists())
+        .andExpect(jsonPath("$.total").value(110.30))
+        .andExpect(jsonPath("$.lines.length()").value(2));
+  }
+
+  @Test
+  void createSupplierOrder_emptyLines_returns201() throws Exception {
+    Supplier metro = new Supplier("Metro");
+    SupplierOrder order = new SupplierOrder(metro);
+    ReflectionTestUtils.setField(metro, "id", 1L);
+    ReflectionTestUtils.setField(order, "id", 3L);
+    when(supplierOrderService.createSupplierOrder(any())).thenReturn(order);
+
+    mockMvc.perform(post("/supplier-orders")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"supplierId\":1,\"lines\":[]}"))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.status").value("DRAFT"))
+        .andExpect(jsonPath("$.total").value(0))
+        .andExpect(jsonPath("$.lines.length()").value(0));
+  }
+
+  @Test
+  void createSupplierOrder_missingSupplierId_returns400ProblemDetail() throws Exception {
+    mockMvc.perform(post("/supplier-orders")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"lines\":[]}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.status").value(400));
+  }
+
+  @Test
+  void createSupplierOrder_missingLines_returns400ProblemDetail() throws Exception {
+    mockMvc.perform(post("/supplier-orders")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"supplierId\":1}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+  }
+
+  @Test
+  void createSupplierOrder_missingProductId_returns400ProblemDetail() throws Exception {
+    mockMvc.perform(post("/supplier-orders")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"supplierId\":1,\"lines\":[{\"quantity\":10}]}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+  }
+
+  @Test
+  void createSupplierOrder_missingQuantity_returns400ProblemDetail() throws Exception {
+    mockMvc.perform(post("/supplier-orders")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"supplierId\":1,\"lines\":[{\"productId\":1}]}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+  }
+
+  @Test
+  void createSupplierOrder_zeroQuantity_returns400ProblemDetail() throws Exception {
+    mockMvc.perform(post("/supplier-orders")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"supplierId\":1,\"lines\":[{\"productId\":1,\"quantity\":0}]}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+  }
+
+  @Test
+  void createSupplierOrder_negativeQuantity_returns400ProblemDetail() throws Exception {
+    mockMvc.perform(post("/supplier-orders")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"supplierId\":1,\"lines\":[{\"productId\":1,\"quantity\":-1}]}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+  }
+
+  @Test
+  void createSupplierOrder_tooManyDecimals_returns400ProblemDetail() throws Exception {
+    mockMvc.perform(post("/supplier-orders")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"supplierId\":1,\"lines\":[{\"productId\":1,\"quantity\":1.0001}]}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+  }
+
+  @Test
+  void createSupplierOrder_quantityAboveUpperBound_returns400ProblemDetail() throws Exception {
+    mockMvc.perform(post("/supplier-orders")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"supplierId\":1,\"lines\":[{\"productId\":1,\"quantity\":10000000}]}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.status").value(400));
+  }
+
+  @Test
+  void createSupplierOrder_nullLine_returns400ProblemDetail() throws Exception {
+    mockMvc.perform(post("/supplier-orders")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"supplierId\":1,\"lines\":[null]}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.status").value(400));
+  }
+
+  @Test
+  void createSupplierOrder_unknownSupplier_returns422ProblemDetail() throws Exception {
+    when(supplierOrderService.createSupplierOrder(any()))
+        .thenThrow(new SupplierNotFoundInRequestException(99L));
+
+    mockMvc.perform(post("/supplier-orders")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"supplierId\":99,\"lines\":[]}"))
+        .andExpect(status().isUnprocessableEntity())
+        .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.status").value(422));
+  }
+
+  @Test
+  void createSupplierOrder_unknownProduct_returns422ProblemDetail() throws Exception {
+    when(supplierOrderService.createSupplierOrder(any()))
+        .thenThrow(new ProductNotFoundInRequestException(99L));
+
+    mockMvc.perform(post("/supplier-orders")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"supplierId\":1,\"lines\":[{\"productId\":99,\"quantity\":1}]}"))
+        .andExpect(status().isUnprocessableEntity())
+        .andExpect(jsonPath("$.status").value(422));
+  }
+
+  @Test
+  void createSupplierOrder_productFromOtherSupplier_returns422ProblemDetail() throws Exception {
+    when(supplierOrderService.createSupplierOrder(any()))
+        .thenThrow(new ProductNotFromSupplierException(6L, 1L));
+
+    mockMvc.perform(post("/supplier-orders")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"supplierId\":1,\"lines\":[{\"productId\":6,\"quantity\":1}]}"))
+        .andExpect(status().isUnprocessableEntity())
+        .andExpect(jsonPath("$.status").value(422));
+  }
+
+  @Test
+  void createSupplierOrder_duplicateProduct_returns409ProblemDetail() throws Exception {
+    when(supplierOrderService.createSupplierOrder(any()))
+        .thenThrow(new DuplicateProductInSupplierOrderException(1L));
+
+    mockMvc.perform(post("/supplier-orders")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("""
+                {"supplierId":1,"lines":[
+                  {"productId":1,"quantity":10},
+                  {"productId":1,"quantity":2}]}"""))
+        .andExpect(status().isConflict())
+        .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.status").value(409));
   }
 }

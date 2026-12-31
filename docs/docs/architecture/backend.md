@@ -45,15 +45,19 @@ Le code est découpé **par domaine métier**, jamais par couche technique.
 com.restoforge.api
 ├── stock/
 │   ├── product/      Product, ProductRepository, ProductService,
-│   │                 ProductController, ProductNotFoundException
+│   │                 ProductController, ProductNotFoundException,
+│   │                 ProductNotFoundInRequestException
 │   ├── supplier/     Supplier, SupplierRepository, SupplierService,
 │   │                 SupplierController, SupplierNotFoundException
 │   └── dto/          ProductResponse, ProductUpsertRequest, SupplierResponse…
 ├── commandes/        SupplierOrder, SupplierOrderLine, SupplierOrderStatus,
 │                     SupplierOrderRepository, SupplierOrderService,
-│                     SupplierOrderController, SupplierOrderNotFoundException
+│                     SupplierOrderController, SupplierOrderNotFoundException,
+│                     DuplicateProductInSupplierOrderException,
+│                     ProductNotFromSupplierException
 │   └── dto/          SupplierOrderResponse, SupplierOrderSummaryResponse,
-│                     SupplierOrderLineResponse
+│                     SupplierOrderLineResponse, SupplierOrderCreateRequest,
+│                     SupplierOrderLineCreateRequest
 ├── common/           GlobalExceptionHandler
 └── ApiApplication.java
 ```
@@ -136,8 +140,11 @@ seraient liés dans les deux sens.
 - Les exceptions métier ne portent aucun code HTTP ni import Spring Web : la
   couche web les traduit. Un id de ressource dans l'URL (ex. fournisseur sur
   `GET /suppliers/{id}`) lève `SupplierNotFoundException` → 404 ; un
-  `supplierId` inconnu dans le corps d'un POST/PUT produit lève
-  `SupplierNotFoundInRequestException` → 422.
+  `supplierId` inconnu dans le corps d'un POST/PUT produit, ou dans
+  `POST /supplier-orders`, lève `SupplierNotFoundInRequestException` → 422.
+  Un `productId` inconnu dans le corps de `POST /supplier-orders` lève
+  `ProductNotFoundInRequestException` → 422 ; un produit qui n'appartient pas
+  au fournisseur de la commande lève `ProductNotFromSupplierException` → 422.
 - Injection par constructeur, dans un champ `private final`, sans `@Autowired`.
 
 ## Controllers et DTO
@@ -224,6 +231,7 @@ Chaque couche a un modèle de test, à reprendre pour les classes suivantes.
 | --- | --- | --- | --- |
 | Repository | `ProductRepositoryTest` | `@DataJpaTest`, base conservée (`Replace.NONE`), PostgreSQL éphémère par Testcontainers | Le mapping et les requêtes, sur un vrai PostgreSQL |
 | Service | `ProductServiceTest` | Mockito seul (`@ExtendWith(MockitoExtension.class)`), sans Spring ni Docker | La logique du service, pas la simple délégation |
+| Service (intégration) | `SupplierOrderServiceIntegrationTest` | `@SpringBootTest`, Testcontainers, service réel, sans mock | Règle 12, atomicité de l'écriture, prix figé (règle 10) |
 | Controller | `ProductControllerTest` | `@WebMvcTest(ProductController.class)`, service remplacé par `@MockitoBean`, `MockMvc` | Le code HTTP, le JSON et le format des erreurs |
 
 **Repository.** Aucun profil n'est actif en test : la base est vide et chaque
@@ -235,6 +243,14 @@ Les montants se comparent avec `isEqualByComparingTo("8.40")`.
 **Service.** On ne teste pas une méthode qui ne fait que déléguer.
 `isSameAs` vérifie que le service rend l'objet du repository ;
 `assertThatThrownBy(...)` vérifie l'exception et son message.
+
+**Service (intégration).** Un mock ne prouve ni le rollback ni le prix figé
+en base. `SupplierOrderServiceIntegrationTest` démarre le contexte complet
+contre Testcontainers. La classe n'est pas `@Transactional` : la transaction
+du test masquerait celle du service, et un refus de la deuxième ligne
+pourrait laisser croire que rien n'a été écrit. Après le refus, le test
+compte `supplier_order` et `supplier_order_line`. Chaque test nettoie ses
+données en fin de méthode.
 
 **Controller.** `@WebMvcTest` ne charge que la couche web : les controllers et
 `GlobalExceptionHandler`. Avec Spring Boot 4, chaque tranche de test a son
