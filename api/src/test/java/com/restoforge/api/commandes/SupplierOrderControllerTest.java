@@ -247,6 +247,26 @@ class SupplierOrderControllerTest {
   }
 
   @Test
+  void createSupplierOrder_quantityAboveUpperBound_returns400ProblemDetail() throws Exception {
+    mockMvc.perform(post("/supplier-orders")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"supplierId\":1,\"lines\":[{\"productId\":1,\"quantity\":10000000}]}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.status").value(400));
+  }
+
+  @Test
+  void createSupplierOrder_nullLine_returns400ProblemDetail() throws Exception {
+    mockMvc.perform(post("/supplier-orders")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"supplierId\":1,\"lines\":[null]}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.status").value(400));
+  }
+
+  @Test
   void createSupplierOrder_unknownSupplier_returns422ProblemDetail() throws Exception {
     when(supplierOrderService.createSupplierOrder(any()))
         .thenThrow(new SupplierNotFoundInRequestException(99L));

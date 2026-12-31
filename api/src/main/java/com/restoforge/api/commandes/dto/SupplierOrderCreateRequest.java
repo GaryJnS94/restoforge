@@ -6,6 +6,6 @@ import java.util.List;
 
 public record SupplierOrderCreateRequest(
     @NotNull Long supplierId,
-    @NotNull @Valid List<SupplierOrderLineCreateRequest> lines
+    @NotNull List<@NotNull @Valid SupplierOrderLineCreateRequest> lines
 ) {
 }
