@@ -10,8 +10,8 @@ Le modèle couvre les deux modules du périmètre MVP : le catalogue — fournis
 produits, niveau de stock — et les commandes fournisseurs. Il tient en quatre
 tables. Le schéma est créé exclusivement par les
 [migrations](../reference/lexique.md#migration) Flyway
-`V1__stock.sql` et `V2__supplier_orders.sql` : Hibernate est configuré en
-`ddl-auto: validate` et ne crée ni ne modifie rien.
+`V1__stock.sql`, `V2__supplier_orders.sql` et `V3__supplier_order_version.sql` :
+Hibernate est configuré en `ddl-auto: validate` et ne crée ni ne modifie rien.
 
 ## Vue d'ensemble
 
@@ -42,6 +42,7 @@ erDiagram
         timestamptz created_at
         timestamptz sent_at "facultatif"
         timestamptz received_at "facultatif"
+        bigint version
     }
 
     supplier_order_line {
@@ -166,6 +167,7 @@ L'en-tête d'une commande fournisseur : son destinataire, son statut, ses dates.
 | `created_at` | `TIMESTAMPTZ` | Création. Défaut `now()`, obligatoire |
 | `sent_at` | `TIMESTAMPTZ` | Passage en `SENT`. Nul tant que la commande est un brouillon |
 | `received_at` | `TIMESTAMPTZ` | Passage en `RECEIVED`. Nul avant la livraison |
+| `version` | `BIGINT` | Verrou optimiste. Défaut `0`. Hibernate l'incrémente à chaque écriture |
 
 `supplier_id` est porté par l'en-tête et non déduit des lignes. Une commande
 s'adresse à un fournisseur et un seul, y compris lorsqu'elle n'a encore aucune

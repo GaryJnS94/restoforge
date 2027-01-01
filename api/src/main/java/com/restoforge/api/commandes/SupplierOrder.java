@@ -17,6 +17,7 @@ import jakarta.persistence.CascadeType;
 import jakarta.persistence.OneToMany;
 import java.util.List;
 import jakarta.persistence.OrderBy;
+import jakarta.persistence.Version;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 
@@ -48,6 +49,9 @@ public class SupplierOrder {
 
   @Column(name = "received_at")
   private Instant receivedAt;
+
+  @Version
+  private Long version;
 
   protected SupplierOrder() {
   }
@@ -91,5 +95,20 @@ public class SupplierOrder {
     return lines.stream()
         .map(SupplierOrderLine::getLineTotal)
         .reduce(BigDecimal.ZERO, BigDecimal::add);
+  }
+
+  /**
+   * Règles 3, 8 et 19 : seul un brouillon avec au moins une ligne passe en
+   * SENT. Le stock ne bouge pas.
+   */
+  public void markSent() {
+    if (status != SupplierOrderStatus.DRAFT) {
+      throw InvalidSupplierOrderStatusTransitionException.alreadySentOrReceived(id, status);
+    }
+    if (lines.isEmpty()) {
+      throw new EmptySupplierOrderException(id);
+    }
+    this.status = SupplierOrderStatus.SENT;
+    this.sentAt = Instant.now();
   }
 }

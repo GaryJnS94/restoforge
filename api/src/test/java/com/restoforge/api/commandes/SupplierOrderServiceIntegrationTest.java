@@ -10,6 +10,9 @@ import com.restoforge.api.stock.product.Product;
 import com.restoforge.api.stock.product.ProductRepository;
 import com.restoforge.api.stock.supplier.Supplier;
 import com.restoforge.api.stock.supplier.SupplierRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityManagerFactory;
+import jakarta.persistence.OptimisticLockException;
 import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -19,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
@@ -47,6 +51,9 @@ class SupplierOrderServiceIntegrationTest {
 
   @Autowired
   private JdbcTemplate jdbcTemplate;
+
+  @Autowired
+  private EntityManagerFactory entityManagerFactory;
 
   private Supplier metro;
   private Product farine;
@@ -120,6 +127,89 @@ class SupplierOrderServiceIntegrationTest {
   }
 
   @Test
+  @DisplayName("règles 3 et 8 — SENT fige la commande sans toucher au stock")
+  void updateSupplierOrderStatus_sent_stockInchange() {
+    farine.replaceStock(new BigDecimal("2.500"));
+    productRepository.save(farine);
+    SupplierOrder created = supplierOrderService.createSupplierOrder(
+        new SupplierOrderCreateRequest(metro.getId(), List.of(
+            new SupplierOrderLineCreateRequest(farine.getId(), new BigDecimal("9.500")))));
+
+    SupplierOrder sent = supplierOrderService.updateSupplierOrderStatus(created.getId(), "SENT");
+
+    assertThat(sent.getStatus()).isEqualTo(SupplierOrderStatus.SENT);
+    assertThat(sent.getSentAt()).isNotNull();
+    Product relu = productRepository.findById(farine.getId()).orElseThrow();
+    assertThat(relu.getStock()).isEqualByComparingTo("2.500");
+  }
+
+  @Test
+  @DisplayName("règle 3 — un second envoi est refusé")
+  void updateSupplierOrderStatus_secondEnvoiRefuse() {
+    SupplierOrder created = supplierOrderService.createSupplierOrder(
+        new SupplierOrderCreateRequest(metro.getId(), List.of(
+            new SupplierOrderLineCreateRequest(farine.getId(), new BigDecimal("10")))));
+    supplierOrderService.updateSupplierOrderStatus(created.getId(), "SENT");
+
+    assertThatThrownBy(() -> supplierOrderService.updateSupplierOrderStatus(created.getId(), "SENT"))
+        .isInstanceOf(InvalidSupplierOrderStatusTransitionException.class);
+
+    SupplierOrder relu = supplierOrderService.getSupplierOrderById(created.getId());
+    assertThat(relu.getStatus()).isEqualTo(SupplierOrderStatus.SENT);
+  }
+
+  @Test
+  @DisplayName("règle 19 — un brouillon sans ligne ne s'envoie pas")
+  void updateSupplierOrderStatus_sansLigneRefuse() {
+    SupplierOrder created = supplierOrderService.createSupplierOrder(
+        new SupplierOrderCreateRequest(metro.getId(), List.of()));
+
+    assertThatThrownBy(() -> supplierOrderService.updateSupplierOrderStatus(created.getId(), "SENT"))
+        .isInstanceOf(EmptySupplierOrderException.class);
+
+    SupplierOrder relu = supplierOrderService.getSupplierOrderById(created.getId());
+    assertThat(relu.getStatus()).isEqualTo(SupplierOrderStatus.DRAFT);
+    assertThat(relu.getSentAt()).isNull();
+  }
+
+  @Test
+  @DisplayName("deux envois concurrents : le second échoue et sentAt du premier reste")
+  void updateSupplierOrderStatus_envoisConcurrents_secondEchoue() {
+    SupplierOrder created = supplierOrderService.createSupplierOrder(
+        new SupplierOrderCreateRequest(metro.getId(), List.of(
+            new SupplierOrderLineCreateRequest(farine.getId(), new BigDecimal("10")))));
+    Long id = created.getId();
+
+    EntityManager firstEm = entityManagerFactory.createEntityManager();
+    EntityManager secondEm = entityManagerFactory.createEntityManager();
+    try {
+      firstEm.getTransaction().begin();
+      secondEm.getTransaction().begin();
+      SupplierOrder first = loadWithLines(firstEm, id);
+      SupplierOrder second = loadWithLines(secondEm, id);
+
+      first.markSent();
+      firstEm.getTransaction().commit();
+
+      second.markSent();
+      assertThatThrownBy(() -> secondEm.getTransaction().commit())
+          .matches(ex -> causedByOptimisticLock(ex));
+    } finally {
+      rollbackIfActive(firstEm);
+      rollbackIfActive(secondEm);
+      firstEm.close();
+      secondEm.close();
+    }
+
+    SupplierOrder relu = supplierOrderService.getSupplierOrderById(id);
+    assertThat(relu.getStatus()).isEqualTo(SupplierOrderStatus.SENT);
+    assertThat(relu.getSentAt()).isNotNull();
+    Long version = jdbcTemplate.queryForObject(
+        "SELECT version FROM supplier_order WHERE id = ?", Long.class, id);
+    assertThat(version).isEqualTo(1L);
+  }
+
+  @Test
   @DisplayName("règle 12 — la deuxième ligne refusée n'enregistre ni commande ni première ligne")
   void createSupplierOrder_deuxiemeLigneRefusee_rienEnregistre() {
     long commandesAvant = count("supplier_order");
@@ -139,5 +229,29 @@ class SupplierOrderServiceIntegrationTest {
   private long count(String table) {
     Long value = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM " + table, Long.class);
     return value == null ? 0 : value;
+  }
+
+  private static SupplierOrder loadWithLines(EntityManager entityManager, Long id) {
+    return entityManager.createQuery(
+            "select o from SupplierOrder o join fetch o.lines where o.id = :id",
+            SupplierOrder.class)
+        .setParameter("id", id)
+        .getSingleResult();
+  }
+
+  private static void rollbackIfActive(EntityManager entityManager) {
+    if (entityManager.getTransaction().isActive()) {
+      entityManager.getTransaction().rollback();
+    }
+  }
+
+  private static boolean causedByOptimisticLock(Throwable error) {
+    for (Throwable current = error; current != null; current = current.getCause()) {
+      if (current instanceof OptimisticLockException
+          || current instanceof OptimisticLockingFailureException) {
+        return true;
+      }
+    }
+    return false;
   }
 }

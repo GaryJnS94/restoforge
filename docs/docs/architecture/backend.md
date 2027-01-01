@@ -54,10 +54,14 @@ com.restoforge.api
 │                     SupplierOrderRepository, SupplierOrderService,
 │                     SupplierOrderController, SupplierOrderNotFoundException,
 │                     DuplicateProductInSupplierOrderException,
-│                     ProductNotFromSupplierException
+│                     ProductNotFromSupplierException,
+│                     InvalidSupplierOrderStatusException,
+│                     InvalidSupplierOrderStatusTransitionException,
+│                     EmptySupplierOrderException
 │   └── dto/          SupplierOrderResponse, SupplierOrderSummaryResponse,
 │                     SupplierOrderLineResponse, SupplierOrderCreateRequest,
-│                     SupplierOrderLineCreateRequest
+│                     SupplierOrderLineCreateRequest,
+│                     SupplierOrderStatusRequest
 ├── common/           GlobalExceptionHandler
 └── ApiApplication.java
 ```
@@ -92,6 +96,7 @@ l'application de démarrer, et c'est le filet de sécurité principal.
 | Pas d'`equals` ni de `hashCode` | Un id encore `null` avant l'insertion les rend trompeurs |
 | Annotations sur les champs, jamais sur les getters | Hibernate ignore alors les méthodes calculées comme `isBelowThreshold()` |
 | Valeurs par défaut initialisées en Java (`= BigDecimal.ZERO`) | Hibernate écrit toutes les colonnes : un `DEFAULT` SQL ne s'applique pas |
+| `@Version` sur `SupplierOrder` | Deux envois simultanés ne doivent pas tous les deux réussir ni écraser `sentAt` |
 | Pas de Lombok | Le code reste explicite et lisible sans plugin |
 
 Une règle qui ne dépend que de l'objet vit **sur l'entité** :
@@ -213,6 +218,13 @@ nativement et pose le type de contenu `application/problem+json`.
 Une nouvelle exception métier s'accompagne d'une méthode `@ExceptionHandler`
 dans cette classe, qui choisit son code HTTP. Toutes les erreurs de l'API ont
 ainsi le même format, lu de la même façon par toutes les applications.
+
+Un JSON illisible lève `HttpMessageNotReadableException`. Le handler répond
+400 avec un `detail` fixe, `Malformed JSON request`, sans reprendre le
+message de Jackson : celui-ci cite souvent un nom de classe Java.
+
+Un conflit de `@Version` lève `OptimisticLockingFailureException`. Le handler
+répond 409 avec un `detail` fixe, `Supplier order was modified concurrently`.
 
 ### Options écartées
 

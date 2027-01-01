@@ -292,7 +292,7 @@ profil `dev` :
 ```mermaid
 flowchart LR
     subgraph RES["api/src/main/resources/db"]
-        MIG["migration/<br/>V1__stock.sql<br/>V2__supplier_orders.sql"]
+        MIG["migration/<br/>V1__stock.sql<br/>V2__supplier_orders.sql<br/>V3__supplier_order_version.sql"]
         SEED["seed/<br/>V100__demo_data.sql"]
     end
 

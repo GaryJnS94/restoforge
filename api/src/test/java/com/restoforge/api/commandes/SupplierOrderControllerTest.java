@@ -3,6 +3,7 @@ package com.restoforge.api.commandes;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -19,6 +20,7 @@ import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -317,5 +319,155 @@ class SupplierOrderControllerTest {
         .andExpect(status().isConflict())
         .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
         .andExpect(jsonPath("$.status").value(409));
+  }
+
+  @Test
+  void updateSupplierOrderStatus_sent_returns200WithFullOrder() throws Exception {
+    Supplier metro = new Supplier("Metro");
+    Product beurre = new Product(
+        "Beurre doux", "kg", new BigDecimal("8.40"), metro, new BigDecimal("6"));
+    SupplierOrder order = new SupplierOrder(metro);
+    SupplierOrderLine line = new SupplierOrderLine(
+        order, beurre, new BigDecimal("9.500"), new BigDecimal("8.40"));
+    order.getLines().add(line);
+    ReflectionTestUtils.setField(metro, "id", 1L);
+    ReflectionTestUtils.setField(beurre, "id", 4L);
+    ReflectionTestUtils.setField(order, "id", 1L);
+    ReflectionTestUtils.setField(line, "id", 2L);
+    order.markSent();
+    when(supplierOrderService.updateSupplierOrderStatus(1L, "SENT")).thenReturn(order);
+
+    mockMvc.perform(patch("/supplier-orders/1/status")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"status\":\"SENT\"}"))
+        .andExpect(status().isOk())
+        .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+        .andExpect(jsonPath("$.id").value(1))
+        .andExpect(jsonPath("$.status").value("SENT"))
+        .andExpect(jsonPath("$.sentAt").exists())
+        .andExpect(jsonPath("$.receivedAt").value((Object) null))
+        .andExpect(jsonPath("$.total").value(79.80))
+        .andExpect(jsonPath("$.lines.length()").value(1));
+  }
+
+  @Test
+  void updateSupplierOrderStatus_alreadySent_returns409ProblemDetail() throws Exception {
+    when(supplierOrderService.updateSupplierOrderStatus(1L, "SENT"))
+        .thenThrow(InvalidSupplierOrderStatusTransitionException.alreadySentOrReceived(
+            1L, SupplierOrderStatus.SENT));
+
+    mockMvc.perform(patch("/supplier-orders/1/status")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"status\":\"SENT\"}"))
+        .andExpect(status().isConflict())
+        .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.status").value(409))
+        .andExpect(jsonPath("$.detail").value(
+            "Supplier order 1 cannot be sent because it is already SENT"));
+  }
+
+  @Test
+  void updateSupplierOrderStatus_emptyOrder_returns409WithDifferentMessage() throws Exception {
+    when(supplierOrderService.updateSupplierOrderStatus(3L, "SENT"))
+        .thenThrow(new EmptySupplierOrderException(3L));
+
+    mockMvc.perform(patch("/supplier-orders/3/status")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"status\":\"SENT\"}"))
+        .andExpect(status().isConflict())
+        .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.detail").value(
+            "Supplier order 3 cannot be sent because it has no lines"));
+  }
+
+  @Test
+  void updateSupplierOrderStatus_requestedDraft_returns409ProblemDetail() throws Exception {
+    when(supplierOrderService.updateSupplierOrderStatus(1L, "DRAFT"))
+        .thenThrow(InvalidSupplierOrderStatusTransitionException.requestedDraft());
+
+    mockMvc.perform(patch("/supplier-orders/1/status")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"status\":\"DRAFT\"}"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.status").value(409));
+  }
+
+  @Test
+  void updateSupplierOrderStatus_requestedReceived_returns409ProblemDetail() throws Exception {
+    when(supplierOrderService.updateSupplierOrderStatus(1L, "RECEIVED"))
+        .thenThrow(InvalidSupplierOrderStatusTransitionException.requestedReceived());
+
+    mockMvc.perform(patch("/supplier-orders/1/status")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"status\":\"RECEIVED\"}"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.status").value(409));
+  }
+
+  @Test
+  void updateSupplierOrderStatus_cancelled_returns400ProblemDetail() throws Exception {
+    when(supplierOrderService.updateSupplierOrderStatus(1L, "CANCELLED"))
+        .thenThrow(new InvalidSupplierOrderStatusException("CANCELLED"));
+
+    mockMvc.perform(patch("/supplier-orders/1/status")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"status\":\"CANCELLED\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.status").value(400))
+        .andExpect(jsonPath("$.detail").value("Unknown supplier order status: CANCELLED"));
+  }
+
+  @Test
+  void updateSupplierOrderStatus_missingStatus_returns400ProblemDetail() throws Exception {
+    mockMvc.perform(patch("/supplier-orders/1/status")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+  }
+
+  @Test
+  void updateSupplierOrderStatus_unknownId_returns404ProblemDetail() throws Exception {
+    when(supplierOrderService.updateSupplierOrderStatus(999L, "SENT"))
+        .thenThrow(new SupplierOrderNotFoundException(999L));
+
+    mockMvc.perform(patch("/supplier-orders/999/status")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"status\":\"SENT\"}"))
+        .andExpect(status().isNotFound())
+        .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.status").value(404));
+  }
+
+  @Test
+  void updateSupplierOrderStatus_malformedJson_returns400ProblemDetailWithoutClassName()
+      throws Exception {
+    mockMvc.perform(patch("/supplier-orders/1/status")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{broken"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.status").value(400))
+        .andExpect(jsonPath("$.detail").value("Malformed JSON request"))
+        .andExpect(jsonPath("$.detail").value(Matchers.not(Matchers.containsString("Exception"))))
+        .andExpect(jsonPath("$.detail").value(Matchers.not(Matchers.containsString("com.restoforge"))));
+  }
+
+  @Test
+  void updateSupplierOrderStatus_concurrentModification_returns409ProblemDetail()
+      throws Exception {
+    when(supplierOrderService.updateSupplierOrderStatus(1L, "SENT"))
+        .thenThrow(new OptimisticLockingFailureException(
+            "Object of class [com.restoforge.api.commandes.SupplierOrder] with identifier [1]"));
+
+    mockMvc.perform(patch("/supplier-orders/1/status")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"status\":\"SENT\"}"))
+        .andExpect(status().isConflict())
+        .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.status").value(409))
+        .andExpect(jsonPath("$.detail").value("Supplier order was modified concurrently"))
+        .andExpect(jsonPath("$.detail").value(Matchers.not(Matchers.containsString("com.restoforge"))));
   }
 }
