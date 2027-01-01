@@ -1,6 +1,9 @@
 package com.restoforge.api.common;
 
 import com.restoforge.api.commandes.DuplicateProductInSupplierOrderException;
+import com.restoforge.api.commandes.EmptySupplierOrderException;
+import com.restoforge.api.commandes.InvalidSupplierOrderStatusException;
+import com.restoforge.api.commandes.InvalidSupplierOrderStatusTransitionException;
 import com.restoforge.api.commandes.ProductNotFromSupplierException;
 import com.restoforge.api.commandes.SupplierOrderNotFoundException;
 import com.restoforge.api.stock.product.ProductNotFoundException;
@@ -11,6 +14,7 @@ import com.restoforge.api.stock.supplier.SupplierNotFoundInRequestException;
 import com.restoforge.api.stock.supplier.SupplierReferencedException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -54,6 +58,22 @@ public class GlobalExceptionHandler {
     return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
   }
 
+  @ExceptionHandler(InvalidSupplierOrderStatusTransitionException.class)
+  public ProblemDetail handleInvalidSupplierOrderStatusTransition(
+      InvalidSupplierOrderStatusTransitionException ex) {
+    return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+  }
+
+  @ExceptionHandler(EmptySupplierOrderException.class)
+  public ProblemDetail handleEmptySupplierOrder(EmptySupplierOrderException ex) {
+    return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+  }
+
+  @ExceptionHandler(InvalidSupplierOrderStatusException.class)
+  public ProblemDetail handleInvalidSupplierOrderStatus(InvalidSupplierOrderStatusException ex) {
+    return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+  }
+
   @ExceptionHandler(ProductReferencedException.class)
   public ProblemDetail handleProductReferenced(ProductReferencedException ex) {
     return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
@@ -71,5 +91,10 @@ public class GlobalExceptionHandler {
         .findFirst()
         .orElse("Validation failed");
     return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
+  }
+
+  @ExceptionHandler(HttpMessageNotReadableException.class)
+  public ProblemDetail handleUnreadableJson(HttpMessageNotReadableException ex) {
+    return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Malformed JSON request");
   }
 }

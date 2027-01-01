@@ -2,12 +2,14 @@ package com.restoforge.api.commandes;
 
 import com.restoforge.api.commandes.dto.SupplierOrderCreateRequest;
 import com.restoforge.api.commandes.dto.SupplierOrderResponse;
+import com.restoforge.api.commandes.dto.SupplierOrderStatusRequest;
 import com.restoforge.api.commandes.dto.SupplierOrderSummaryResponse;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -46,5 +48,12 @@ public class SupplierOrderController {
         .buildAndExpand(created.getId())
         .toUri();
     return ResponseEntity.created(location).body(SupplierOrderResponse.from(created));
+  }
+
+  @PatchMapping("/{id}/status")
+  public SupplierOrderResponse updateSupplierOrderStatus(
+      @PathVariable Long id, @Valid @RequestBody SupplierOrderStatusRequest request) {
+    return SupplierOrderResponse.from(
+        supplierOrderService.updateSupplierOrderStatus(id, request.status()));
   }
 }

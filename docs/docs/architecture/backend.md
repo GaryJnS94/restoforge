@@ -54,10 +54,14 @@ com.restoforge.api
 │                     SupplierOrderRepository, SupplierOrderService,
 │                     SupplierOrderController, SupplierOrderNotFoundException,
 │                     DuplicateProductInSupplierOrderException,
-│                     ProductNotFromSupplierException
+│                     ProductNotFromSupplierException,
+│                     InvalidSupplierOrderStatusException,
+│                     InvalidSupplierOrderStatusTransitionException,
+│                     EmptySupplierOrderException
 │   └── dto/          SupplierOrderResponse, SupplierOrderSummaryResponse,
 │                     SupplierOrderLineResponse, SupplierOrderCreateRequest,
-│                     SupplierOrderLineCreateRequest
+│                     SupplierOrderLineCreateRequest,
+│                     SupplierOrderStatusRequest
 ├── common/           GlobalExceptionHandler
 └── ApiApplication.java
 ```
@@ -213,6 +217,10 @@ nativement et pose le type de contenu `application/problem+json`.
 Une nouvelle exception métier s'accompagne d'une méthode `@ExceptionHandler`
 dans cette classe, qui choisit son code HTTP. Toutes les erreurs de l'API ont
 ainsi le même format, lu de la même façon par toutes les applications.
+
+Un JSON illisible lève `HttpMessageNotReadableException`. Le handler répond
+400 avec un `detail` fixe, `Malformed JSON request`, sans reprendre le
+message de Jackson : celui-ci cite souvent un nom de classe Java.
 
 ### Options écartées
 

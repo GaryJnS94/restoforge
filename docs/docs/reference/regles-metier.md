@@ -37,6 +37,7 @@ Commandes. Le vocabulaire employé est défini dans le [lexique](./lexique.md).
 | 16 | Un fournisseur référencé n'est pas supprimable | Service |
 | 17 | Un produit référencé n'est pas supprimable | Service |
 | 18 | Montant d'une ligne et total d'une commande | Entité |
+| 19 | Une commande sans ligne ne s'envoie pas | Entité |
 
 ## Commandes fournisseurs
 
@@ -165,6 +166,16 @@ enregistre pas. Les applications ne les recalculent pas.
 montants affichés égale toujours le total affiché. Enregistrer le résultat
 dupliquerait quantité × prix, avec le risque de diverger dès qu'une quantité
 ou un prix de brouillon change.
+
+### Règle 19 — Une commande sans ligne ne s'envoie pas
+
+Le passage en `SENT` est refusé (409) tant que la commande n'a aucune ligne.
+Un brouillon vide reste autorisé à la création : il peut attendre ses
+produits. L'envoi exige au moins une ligne.
+
+**Pourquoi.** Un bon de commande sans article n'indique rien au fournisseur.
+Figer une commande vide ferait croire qu'une livraison est attendue, alors
+que rien n'a été demandé.
 
 ## Catalogue et stock
 

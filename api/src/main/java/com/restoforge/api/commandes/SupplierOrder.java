@@ -92,4 +92,19 @@ public class SupplierOrder {
         .map(SupplierOrderLine::getLineTotal)
         .reduce(BigDecimal.ZERO, BigDecimal::add);
   }
+
+  /**
+   * Règles 3, 8 et 19 : seul un brouillon avec au moins une ligne passe en
+   * SENT. Le stock ne bouge pas.
+   */
+  public void markSent() {
+    if (status != SupplierOrderStatus.DRAFT) {
+      throw InvalidSupplierOrderStatusTransitionException.alreadySentOrReceived(id, status);
+    }
+    if (lines.isEmpty()) {
+      throw new EmptySupplierOrderException(id);
+    }
+    this.status = SupplierOrderStatus.SENT;
+    this.sentAt = Instant.now();
+  }
 }

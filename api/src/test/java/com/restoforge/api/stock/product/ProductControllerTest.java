@@ -18,6 +18,7 @@ import com.restoforge.api.stock.supplier.Supplier;
 import com.restoforge.api.stock.supplier.SupplierNotFoundInRequestException;
 import java.math.BigDecimal;
 import java.util.List;
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -177,5 +178,18 @@ class ProductControllerTest {
             .content("{\"stock\":-1}"))
         .andExpect(status().isBadRequest())
         .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+  }
+
+  @Test
+  void createProduct_malformedJson_returns400ProblemDetailWithoutClassName() throws Exception {
+    mockMvc.perform(post("/products")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{broken"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.status").value(400))
+        .andExpect(jsonPath("$.detail").value("Malformed JSON request"))
+        .andExpect(jsonPath("$.detail").value(Matchers.not(Matchers.containsString("Exception"))))
+        .andExpect(jsonPath("$.detail").value(Matchers.not(Matchers.containsString("com.restoforge"))));
   }
 }

@@ -76,4 +76,29 @@ public class SupplierOrderService {
     // Recharge le graphe lu par SupplierOrderResponse hors session.
     return getSupplierOrderById(saved.getId());
   }
+
+  /**
+   * Passe un brouillon en SENT. Le stock n'est pas modifié (règle 8).
+   */
+  @Transactional
+  public SupplierOrder updateSupplierOrderStatus(Long id, String requestedStatus) {
+    SupplierOrder order = getSupplierOrderById(id);
+    SupplierOrderStatus target = parseRequestedStatus(requestedStatus);
+    if (target == SupplierOrderStatus.DRAFT) {
+      throw InvalidSupplierOrderStatusTransitionException.requestedDraft();
+    }
+    if (target == SupplierOrderStatus.RECEIVED) {
+      throw InvalidSupplierOrderStatusTransitionException.requestedReceived();
+    }
+    order.markSent();
+    return getSupplierOrderById(id);
+  }
+
+  private static SupplierOrderStatus parseRequestedStatus(String requestedStatus) {
+    try {
+      return SupplierOrderStatus.valueOf(requestedStatus);
+    } catch (IllegalArgumentException | NullPointerException ex) {
+      throw new InvalidSupplierOrderStatusException(requestedStatus);
+    }
+  }
 }

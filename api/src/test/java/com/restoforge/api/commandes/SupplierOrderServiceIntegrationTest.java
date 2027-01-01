@@ -120,6 +120,52 @@ class SupplierOrderServiceIntegrationTest {
   }
 
   @Test
+  @DisplayName("règles 3 et 8 — SENT fige la commande sans toucher au stock")
+  void updateSupplierOrderStatus_sent_stockInchange() {
+    farine.replaceStock(new BigDecimal("2.500"));
+    productRepository.save(farine);
+    SupplierOrder created = supplierOrderService.createSupplierOrder(
+        new SupplierOrderCreateRequest(metro.getId(), List.of(
+            new SupplierOrderLineCreateRequest(farine.getId(), new BigDecimal("9.500")))));
+
+    SupplierOrder sent = supplierOrderService.updateSupplierOrderStatus(created.getId(), "SENT");
+
+    assertThat(sent.getStatus()).isEqualTo(SupplierOrderStatus.SENT);
+    assertThat(sent.getSentAt()).isNotNull();
+    Product relu = productRepository.findById(farine.getId()).orElseThrow();
+    assertThat(relu.getStock()).isEqualByComparingTo("2.500");
+  }
+
+  @Test
+  @DisplayName("règle 3 — un second envoi est refusé")
+  void updateSupplierOrderStatus_secondEnvoiRefuse() {
+    SupplierOrder created = supplierOrderService.createSupplierOrder(
+        new SupplierOrderCreateRequest(metro.getId(), List.of(
+            new SupplierOrderLineCreateRequest(farine.getId(), new BigDecimal("10")))));
+    supplierOrderService.updateSupplierOrderStatus(created.getId(), "SENT");
+
+    assertThatThrownBy(() -> supplierOrderService.updateSupplierOrderStatus(created.getId(), "SENT"))
+        .isInstanceOf(InvalidSupplierOrderStatusTransitionException.class);
+
+    SupplierOrder relu = supplierOrderService.getSupplierOrderById(created.getId());
+    assertThat(relu.getStatus()).isEqualTo(SupplierOrderStatus.SENT);
+  }
+
+  @Test
+  @DisplayName("règle 19 — un brouillon sans ligne ne s'envoie pas")
+  void updateSupplierOrderStatus_sansLigneRefuse() {
+    SupplierOrder created = supplierOrderService.createSupplierOrder(
+        new SupplierOrderCreateRequest(metro.getId(), List.of()));
+
+    assertThatThrownBy(() -> supplierOrderService.updateSupplierOrderStatus(created.getId(), "SENT"))
+        .isInstanceOf(EmptySupplierOrderException.class);
+
+    SupplierOrder relu = supplierOrderService.getSupplierOrderById(created.getId());
+    assertThat(relu.getStatus()).isEqualTo(SupplierOrderStatus.DRAFT);
+    assertThat(relu.getSentAt()).isNull();
+  }
+
+  @Test
   @DisplayName("règle 12 — la deuxième ligne refusée n'enregistre ni commande ni première ligne")
   void createSupplierOrder_deuxiemeLigneRefusee_rienEnregistre() {
     long commandesAvant = count("supplier_order");
