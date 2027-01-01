@@ -12,6 +12,7 @@ import com.restoforge.api.stock.product.ProductReferencedException;
 import com.restoforge.api.stock.supplier.SupplierNotFoundException;
 import com.restoforge.api.stock.supplier.SupplierNotFoundInRequestException;
 import com.restoforge.api.stock.supplier.SupplierReferencedException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -96,5 +97,11 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(HttpMessageNotReadableException.class)
   public ProblemDetail handleUnreadableJson(HttpMessageNotReadableException ex) {
     return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Malformed JSON request");
+  }
+
+  @ExceptionHandler(OptimisticLockingFailureException.class)
+  public ProblemDetail handleOptimisticLock(OptimisticLockingFailureException ex) {
+    return ProblemDetail.forStatusAndDetail(
+        HttpStatus.CONFLICT, "Supplier order was modified concurrently");
   }
 }

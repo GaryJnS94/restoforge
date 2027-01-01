@@ -17,6 +17,7 @@ import jakarta.persistence.CascadeType;
 import jakarta.persistence.OneToMany;
 import java.util.List;
 import jakarta.persistence.OrderBy;
+import jakarta.persistence.Version;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 
@@ -48,6 +49,9 @@ public class SupplierOrder {
 
   @Column(name = "received_at")
   private Instant receivedAt;
+
+  @Version
+  private Long version;
 
   protected SupplierOrder() {
   }

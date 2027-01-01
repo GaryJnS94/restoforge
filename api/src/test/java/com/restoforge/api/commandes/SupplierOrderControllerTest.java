@@ -20,6 +20,7 @@ import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -450,6 +451,23 @@ class SupplierOrderControllerTest {
         .andExpect(jsonPath("$.status").value(400))
         .andExpect(jsonPath("$.detail").value("Malformed JSON request"))
         .andExpect(jsonPath("$.detail").value(Matchers.not(Matchers.containsString("Exception"))))
+        .andExpect(jsonPath("$.detail").value(Matchers.not(Matchers.containsString("com.restoforge"))));
+  }
+
+  @Test
+  void updateSupplierOrderStatus_concurrentModification_returns409ProblemDetail()
+      throws Exception {
+    when(supplierOrderService.updateSupplierOrderStatus(1L, "SENT"))
+        .thenThrow(new OptimisticLockingFailureException(
+            "Object of class [com.restoforge.api.commandes.SupplierOrder] with identifier [1]"));
+
+    mockMvc.perform(patch("/supplier-orders/1/status")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"status\":\"SENT\"}"))
+        .andExpect(status().isConflict())
+        .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.status").value(409))
+        .andExpect(jsonPath("$.detail").value("Supplier order was modified concurrently"))
         .andExpect(jsonPath("$.detail").value(Matchers.not(Matchers.containsString("com.restoforge"))));
   }
 }

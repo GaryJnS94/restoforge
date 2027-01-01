@@ -10,6 +10,9 @@ import com.restoforge.api.stock.product.Product;
 import com.restoforge.api.stock.product.ProductRepository;
 import com.restoforge.api.stock.supplier.Supplier;
 import com.restoforge.api.stock.supplier.SupplierRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityManagerFactory;
+import jakarta.persistence.OptimisticLockException;
 import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -19,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
@@ -47,6 +51,9 @@ class SupplierOrderServiceIntegrationTest {
 
   @Autowired
   private JdbcTemplate jdbcTemplate;
+
+  @Autowired
+  private EntityManagerFactory entityManagerFactory;
 
   private Supplier metro;
   private Product farine;
@@ -166,6 +173,43 @@ class SupplierOrderServiceIntegrationTest {
   }
 
   @Test
+  @DisplayName("deux envois concurrents : le second échoue et sentAt du premier reste")
+  void updateSupplierOrderStatus_envoisConcurrents_secondEchoue() {
+    SupplierOrder created = supplierOrderService.createSupplierOrder(
+        new SupplierOrderCreateRequest(metro.getId(), List.of(
+            new SupplierOrderLineCreateRequest(farine.getId(), new BigDecimal("10")))));
+    Long id = created.getId();
+
+    EntityManager firstEm = entityManagerFactory.createEntityManager();
+    EntityManager secondEm = entityManagerFactory.createEntityManager();
+    try {
+      firstEm.getTransaction().begin();
+      secondEm.getTransaction().begin();
+      SupplierOrder first = loadWithLines(firstEm, id);
+      SupplierOrder second = loadWithLines(secondEm, id);
+
+      first.markSent();
+      firstEm.getTransaction().commit();
+
+      second.markSent();
+      assertThatThrownBy(() -> secondEm.getTransaction().commit())
+          .matches(ex -> causedByOptimisticLock(ex));
+    } finally {
+      rollbackIfActive(firstEm);
+      rollbackIfActive(secondEm);
+      firstEm.close();
+      secondEm.close();
+    }
+
+    SupplierOrder relu = supplierOrderService.getSupplierOrderById(id);
+    assertThat(relu.getStatus()).isEqualTo(SupplierOrderStatus.SENT);
+    assertThat(relu.getSentAt()).isNotNull();
+    Long version = jdbcTemplate.queryForObject(
+        "SELECT version FROM supplier_order WHERE id = ?", Long.class, id);
+    assertThat(version).isEqualTo(1L);
+  }
+
+  @Test
   @DisplayName("règle 12 — la deuxième ligne refusée n'enregistre ni commande ni première ligne")
   void createSupplierOrder_deuxiemeLigneRefusee_rienEnregistre() {
     long commandesAvant = count("supplier_order");
@@ -185,5 +229,29 @@ class SupplierOrderServiceIntegrationTest {
   private long count(String table) {
     Long value = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM " + table, Long.class);
     return value == null ? 0 : value;
+  }
+
+  private static SupplierOrder loadWithLines(EntityManager entityManager, Long id) {
+    return entityManager.createQuery(
+            "select o from SupplierOrder o join fetch o.lines where o.id = :id",
+            SupplierOrder.class)
+        .setParameter("id", id)
+        .getSingleResult();
+  }
+
+  private static void rollbackIfActive(EntityManager entityManager) {
+    if (entityManager.getTransaction().isActive()) {
+      entityManager.getTransaction().rollback();
+    }
+  }
+
+  private static boolean causedByOptimisticLock(Throwable error) {
+    for (Throwable current = error; current != null; current = current.getCause()) {
+      if (current instanceof OptimisticLockException
+          || current instanceof OptimisticLockingFailureException) {
+        return true;
+      }
+    }
+    return false;
   }
 }
